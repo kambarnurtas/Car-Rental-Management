@@ -1,11 +1,14 @@
 
--- CASE 09: CAR RENTAL MANAGEMENT SYSTEM | PostgreSQL 18 / pgAdmin 4
--- Run inside car_rental_db. WARNING: TRUNCATE deletes existing data in these 15 tables.
--- Educational demo: 15 tables, 4,035 synthetic records.
+-- CASE 09: АВТОКӨЛІКТЕРДІ ЖАЛҒА БЕРУДІ БАСҚАРУ ЖҮЙЕСІ
+-- PostgreSQL 18 / pgAdmin 4
+-- Деректер қоры: car_rental_db
+-- Ескерту: TRUNCATE командасы кестелердегі бұрынғы деректерді өшіреді.
+-- Оқу жобасы: 15 кесте және 4035 тест жазбасы.
+
 ROLLBACK;
 BEGIN;
 
--- 1. 15 TABLES
+-- 1. 15 КЕСТЕНІ КҰРУ
 CREATE TABLE IF NOT EXISTS branches (
 branch_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, branch_name VARCHAR(100) NOT NULL, city VARCHAR(60) NOT NULL,
 address VARCHAR(200) NOT NULL, phone VARCHAR(20) UNIQUE, opening_date DATE DEFAULT CURRENT_DATE );
@@ -80,11 +83,11 @@ additional_charge NUMERIC(12,2) DEFAULT 0 CHECK (additional_charge >= 0) );
 ALTER TABLE car_brands DROP CONSTRAINT IF EXISTS car_brands_founded_year_check;
 ALTER TABLE car_brands ADD CONSTRAINT car_brands_founded_year_check CHECK (founded_year BETWEEN 1800 AND 2100);
 
--- 2. RESET TEST DATA
+-- 2. БҰРЫНҒЫ ТЕСТ ДЕРЕКТЕРІН ӨШІРУ
 TRUNCATE TABLE car_returns, fines, repairs, maintenance, insurance, payments,
 rental_details, rentals, reservations, cars, employees, customers, car_categories, car_brands, branches RESTART IDENTITY CASCADE;
 
--- 3. INSERT 4,035 TEST ROWS
+-- 3. 4035 ТЕСТ ЖАЗБАСЫН ЕНГІЗУ
 INSERT INTO branches (branch_name, city, address, phone)
 SELECT 'Royal Rent Branch ' || g, (ARRAY['Almaty', 'Astana', 'Shymkent', 'Aktau', 'Atyrau'])[(g-1)%5+1], 'Main Street ' || g,
 '+7701000' || LPAD(g::TEXT, 4, '0') FROM generate_series(1, 10) AS g;
@@ -150,7 +153,8 @@ r.rental_id%10=0, CASE WHEN r.rental_id%10=0 THEN 'Minor scratches' ELSE NULL EN
 CASE WHEN r.rental_id%10=0 THEN 15000 ELSE 0 END FROM rentals r JOIN rental_details rd ON r.rental_id=rd.rental_id
 JOIN cars c ON rd.car_id=c.car_id;
 
--- 4. VERIFY ROW COUNTS
+-- 4. ЖАЗБАЛАР САНЫН ТЕКСЕРУ
+
 SELECT * FROM (
 SELECT 'branches' AS table_name, COUNT(*) AS row_count FROM branches UNION ALL SELECT 'employees',COUNT(*) FROM employees
 UNION ALL SELECT 'customers',COUNT(*) FROM customers UNION ALL SELECT 'car_brands',COUNT(*) FROM car_brands
@@ -161,7 +165,7 @@ UNION ALL SELECT 'insurance',COUNT(*) FROM insurance UNION ALL SELECT 'maintenan
 UNION ALL SELECT 'repairs',COUNT(*) FROM repairs UNION ALL SELECT 'fines',COUNT(*) FROM fines
 UNION ALL SELECT 'car_returns',COUNT(*) FROM car_returns ) t ORDER BY table_name;
 
--- 5. SELECT (8)
+-- 5. ДЕРЕКТЕРДІ ТАҢДАУ ЖӘНЕ СҮЗУ
 SELECT car_id,model,status FROM cars WHERE status='available' ORDER BY car_id LIMIT 15;
 SELECT car_id,model,manufacture_year FROM cars WHERE manufacture_year>=2022 AND status='available' ORDER BY manufacture_year DESC LIMIT 20;
 SELECT car_id,model,brand_id FROM cars WHERE brand_id=1 OR brand_id=2;
@@ -171,14 +175,14 @@ SELECT car_id,branch_id,model FROM cars WHERE branch_id IN(1,3,5) LIMIT 20;
 SELECT customer_id,first_name,last_name FROM customers WHERE first_name LIKE 'A%' LIMIT 20;
 SELECT DISTINCT model,manufacture_year FROM cars ORDER BY manufacture_year DESC,model LIMIT 10;
 
--- 6. AGGREGATE (5)
+-- 6. АГРЕГАТТЫК ФУНКЦИЯЛАР
 SELECT COUNT(*) AS total_customers FROM customers;
 SELECT SUM(amount) AS total_revenue_kzt FROM payments WHERE payment_status='paid';
 SELECT ROUND(AVG(total_amount),2) AS average_rental_kzt FROM rentals;
 SELECT MIN(daily_base_price) AS min_daily_price_kzt FROM car_categories;
 SELECT MAX(amount) AS max_payment_kzt FROM payments;
 
--- 7. GROUP BY (5)
+-- 7. ДЕРЕКТЕРДІ ТОПТАСТЫРУ (5)
 SELECT branch_id,COUNT(*) AS car_count FROM cars GROUP BY branch_id ORDER BY car_count DESC;
 SELECT payment_method,SUM(amount) AS revenue_kzt FROM payments WHERE payment_status='paid' GROUP BY payment_method ORDER BY revenue_kzt DESC;
 SELECT DATE_TRUNC('month',payment_date)::date AS month,SUM(amount) AS revenue_kzt FROM payments WHERE payment_status='paid'
@@ -186,7 +190,7 @@ GROUP BY DATE_TRUNC('month',payment_date) ORDER BY month;
 SELECT model,COUNT(*) AS car_count FROM cars GROUP BY model ORDER BY car_count DESC;
 SELECT service_type,SUM(cost) AS total_cost_kzt FROM maintenance GROUP BY service_type ORDER BY total_cost_kzt DESC;
 
--- 8. HAVING (5)
+-- 8. ТОПТАСТЫРЫЛГАН ДЕРЕКТЕРДІ СҮЗУ(5)
 SELECT customer_id,COUNT(*) AS rental_count FROM rentals GROUP BY customer_id HAVING COUNT(*)>=3 ORDER BY rental_count DESC LIMIT 20;
 SELECT payment_method,SUM(amount) AS revenue_kzt FROM payments WHERE payment_status='paid'
 GROUP BY payment_method HAVING SUM(amount)>1000000;
@@ -195,7 +199,7 @@ SELECT problem_description,ROUND(AVG(repair_cost),2) AS avg_cost_kzt
 FROM repairs GROUP BY problem_description HAVING AVG(repair_cost)>50000;
 SELECT rental_id,SUM(amount) AS unpaid_kzt FROM fines WHERE is_paid=FALSE GROUP BY rental_id HAVING SUM(amount)>10000;
 
--- 9. JOIN (8)
+-- 9. КЕСТЕЛЕРДІ БІРІКТІРУ
 SELECT c.car_id,b.brand_name,c.model,c.manufacture_year FROM cars c INNER JOIN car_brands b ON c.brand_id=b.brand_id LIMIT 20;
 SELECT c.customer_id,c.first_name,c.last_name,r.rental_id
 FROM customers c LEFT JOIN rentals r ON c.customer_id=r.customer_id LIMIT 20;
@@ -213,7 +217,7 @@ SELECT c.model,c.license_plate,r.rental_id,cr.damage_found, cr.damage_descriptio
 FROM car_returns cr JOIN rentals r ON cr.rental_id=r.rental_id JOIN rental_details rd ON r.rental_id=rd.rental_id
 JOIN cars c ON rd.car_id=c.car_id WHERE cr.damage_found=TRUE LIMIT 20;
 
--- 10. CASE (4)
+-- 10.  ШАРТТЫ ОПЕРАТОРЛАР (4)
 SELECT model,manufacture_year, CASE WHEN manufacture_year>=2024 THEN 'New'
 WHEN manufacture_year>=2020 THEN 'Modern' ELSE 'Old' END AS car_age_group FROM cars LIMIT 20;
 SELECT customer_id,SUM(total_amount) AS spent_kzt, CASE WHEN SUM(total_amount)>=500000 THEN 'VIP'
@@ -223,7 +227,7 @@ WHEN payment_status='refunded' THEN 'Қайтарылған' ELSE 'Белгіс�
 SELECT first_name,position,salary, CASE WHEN position='Manager' THEN salary*0.20
 WHEN position='Mechanic' THEN salary*0.15 ELSE salary*0.10 END AS suggested_bonus FROM employees LIMIT 20;
 
--- 11. BUSINESS ANALYTICS (10)
+-- 11. БИЗНЕС ТАЛДАУ (10)
 WITH calendar AS (
 SELECT c.car_id,c.model,d.day::date AS day
 FROM cars c CROSS JOIN generate_series(DATE '2025-01-01',DATE '2025-04-30',INTERVAL '1 day') d(day) ), utilization AS (
@@ -266,7 +270,8 @@ SUM(rd.rental_days) AS days_rented,SUM(rd.subtotal) AS revenue_kzt
 FROM car_categories cc JOIN cars c ON cc.category_id=c.category_id JOIN rental_details rd ON c.car_id=rd.car_id
 GROUP BY cc.category_id,cc.category_name ORDER BY days_rented DESC;
 
--- 12. UPDATE / DELETE / ALTER / DROP
+-- 12. ДЕРЕКТЕР МЕН КЕСТЕЛЕРДІ ӨЗГЕРТУ ЖӘНЕ ӨШІРУ
+
 UPDATE cars SET status='available' WHERE car_id=10 RETURNING car_id,model,status;
 UPDATE employees SET salary=ROUND(salary*1.10,2) WHERE position='Manager' RETURNING employee_id,position,salary;
 SAVEPOINT before_delete_demo;
@@ -278,7 +283,7 @@ ALTER TABLE cars ALTER COLUMN model TYPE VARCHAR(150);
 CREATE TABLE IF NOT EXISTS sql_drop_demo (id INT PRIMARY KEY, note TEXT);
 DROP TABLE sql_drop_demo;
 
--- 13. FINAL CHECK
+-- 13. СОНҒЫ ТЕКСЕРУ
 SELECT * FROM (
 SELECT 'branches' AS table_name, COUNT(*) AS row_count FROM branches UNION ALL SELECT 'employees',COUNT(*) FROM employees
 UNION ALL SELECT 'customers',COUNT(*) FROM customers UNION ALL SELECT 'car_brands',COUNT(*) FROM car_brands
